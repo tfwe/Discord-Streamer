@@ -1,0 +1,36 @@
+services:
+  vpn:
+    image: thrnz/docker-wireguard-pia
+    container_name: selfbot_vpn
+    cap_add:
+      - NET_ADMIN
+      - SYS_MODULE
+    sysctls:
+      - net.ipv4.conf.all.src_valid_mark=1
+    devices:
+      - /dev/net/tun:/dev/net/tun
+    environment:
+      - LOC=us-streaming        # <--- Localized for zero-jitter routing
+      - USER=${PIA_USER}
+      - PASS=${PIA_PASS}
+      - MTU=1360              # <--- Kills UDP packet fragmentation
+    restart: unless-stopped
+
+  selfbot:
+    build: .
+    container_name: selfbot_stream
+    restart: unless-stopped
+    network_mode: "service:vpn"
+    shm_size: '2gb'
+    depends_on:
+      vpn:
+        condition: service_healthy
+    deploy:
+      resources:
+        reservations:
+          devices:
+            - driver: nvidia
+              count: 1
+              capabilities: [all]
+    volumes:
+      - ./.env:/app/.env
